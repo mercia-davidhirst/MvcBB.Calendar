@@ -1,0 +1,43 @@
+@model HomeUpcomingModel
+@{
+    var formats = ViewBag.Formats as SiteFormats ?? SiteFormats.Default;
+    var signedIn = ViewBag.SignedIn as bool? ?? false;
+}
+<div class="card mb-4 cal-home-widget">
+    <div class="card-header">
+        <h5 class="card-title mb-0"><i class="bi bi-calendar-event"></i> Upcoming events</h5>
+    </div>
+    <div class="card-body">
+        @if (Model.BirthdaysToday.Count > 0)
+        {
+            <p class="small mb-2 cal-birthday-line">
+                <i class="bi bi-cake2" aria-hidden="true"></i> Happy birthday
+                @for (var i = 0; i < Model.BirthdaysToday.Count; i++)
+                {
+                    var b = Model.BirthdaysToday[i];
+                    <a asp-controller="Account" asp-action="Profile" asp-route-username="@b.Username">@b.Username</a>@(b.AgeTurning is int age ? $" ({age})" : "")@(i < Model.BirthdaysToday.Count - 1 ? ", " : "!")
+                }
+            </p>
+        }
+        @if (Model.Upcoming.Count == 0)
+        {
+            <p class="text-muted small mb-2">Nothing on the calendar for the next couple of months.</p>
+        }
+        else
+        {
+            <div class="list-group list-group-flush cal-list">
+                @foreach (var occurrence in Model.Upcoming)
+                {
+                    <partial name="~/Views/Calendar/_OccurrenceRow.cshtml" model="new OccurrenceRowModel(occurrence, formats, true)" />
+                }
+            </div>
+        }
+        <div class="d-flex justify-content-between mt-2 small">
+            <a asp-controller="Calendar" asp-action="Index">View the calendar</a>
+            @if (signedIn)
+            {
+                <a asp-controller="Calendar" asp-action="Create">Add an event</a>
+            }
+        </div>
+    </div>
+</div>

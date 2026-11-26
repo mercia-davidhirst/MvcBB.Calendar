@@ -1,0 +1,185 @@
+@using System.Globalization
+@inject IBBCodeService BBCodeService
+@model EventPageModel
+@{
+    var details = Model.Details;
+    var o = details.Occurrence;
+    var e = o.Event;
+    var perms = details.Permissions;
+    var smilies = ViewBag.Smilies as Dictionary<string, string>;
+    var colour = CalendarDisplay.Colour(e.CategoryColour);
+    var repeats = CalendarDisplay.Repeats(e);
+    var going = details.Attendees.Where(a => a.Status == RsvpStatus.Going).ToList();
+    var maybe = details.Attendees.Where(a => a.Status == RsvpStatus.Maybe).ToList();
+    ViewData["Title"] = e.Title + " - Calendar";
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a asp-action="Index">Calendar</a></li>
+        <li class="breadcrumb-item">
+            <a asp-action="Index" asp-route-year="@o.LocalStartsAt.Year" asp-route-month="@o.LocalStartsAt.Month">@o.LocalStartsAt.ToString("MMMM yyyy", CultureInfo.InvariantCulture)</a>
+        </li>
+        <li class="breadcrumb-item active text-truncate" aria-current="page">@e.Title</li>
+    </ol>
+</nav>
+
+<div class="row">
+    <div class="col-lg-8">
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+            @if (!string.IsNullOrEmpty(e.CategoryName))
+            {
+                <span class="badge" style="background-color: @colour; color: @CalendarDisplay.TextOn(e.CategoryColour)">@e.CategoryName</span>
+            }
+            @if (e.IsPrivate)
+            {
+                <span class="badge bg-secondary"><i class="bi bi-lock"></i> Private: only you can see it</span>
+            }
+            @if (perms.HasEnded)
+            {
+                <span class="badge bg-light text-dark border">Over</span>
+            }
+        </div>
+        <h1 class="h2 cal-title">@e.Title</h1>
+
+        <dl class="cal-facts mb-3">
+            <dt><i class="bi bi-calendar3" aria-hidden="true"></i><span class="visually-hidden">Date</span></dt>
+            <dd>
+                @CalendarDisplay.LongDate(o.LocalStartsAt)
+                <div class="text-muted">@CalendarDisplay.When(o, Model.Formats)</div>
+            </dd>
+            @if (!string.IsNullOrEmpty(repeats))
+            {
+                <dt><i class="bi bi-arrow-repeat" aria-hidden="true"></i><span class="visually-hidden">Repeats</span></dt>
+                <dd>@repeats</dd>
+            }
+            @if (!string.IsNullOrEmpty(e.Location))
+            {
+                <dt><i class="bi bi-geo-alt" aria-hidden="true"></i><span class="visually-hidden">Where</span></dt>
+                <dd>@e.Location</dd>
+            }
+            <dt><i class="bi bi-person" aria-hidden="true"></i><span class="visually-hidden">Added by</span></dt>
+            <dd>Added by <strong>@e.AuthorUsername</strong></dd>
+        </dl>
+
+        @if (!string.IsNullOrWhiteSpace(e.Description))
+        {
+            <div class="card mb-4">
+                <div class="card-body cal-content">@Html.Raw(BBCodeService.ParseBBCode(e.Description, smilies))</div>
+            </div>
+        }
+
+        @if (details.NextOccurrences.Count > 0)
+        {
+            <section class="mb-4">
+                <h2 class="h5">Coming up next</h2>
+                <div class="list-group cal-list">
+                    @foreach (var nextOccurrence in details.NextOccurrences)
+                    {
+                        <partial name="~/Views/Calendar/_OccurrenceRow.cshtml" model="new OccurrenceRowModel(nextOccurrence, Model.Formats, true)" />
+                    }
+                </div>
+            </section>
+        }
+    </div>
+
+    <div class="col-lg-4">
+        @if (e.TakesRsvps)
+        {
+            <div class="card mb-3" id="rsvp">
+                <div class="card-header"><h2 class="h6 mb-0"><i class="bi bi-people"></i> Who's coming</h2></div>
+                <div class="card-body">
+                    <p class="mb-2">
+                        <strong>@o.GoingCount</strong>@(e.Capacity is int capacity ? $" of {capacity}" : "") going,
+                        <strong>@o.MaybeCount</strong> maybe
+                        @if (perms.IsFull)
+                        {
+                            <span class="badge bg-warning text-dark ms-1">Full</span>
+                        }
+                    </p>
+
+                    @if (perms.HasEnded)
+                    {
+                        <p class="text-muted small mb-0">This has finished, so RSVPs are closed.</p>
+                    }
+                    else if (perms.CanRsvp)
+                    {
+                        <form asp-action="Rsvp" asp-route-id="@e.Id" method="post">
+                            <input type="hidden" name="date" value="@o.DateKey" />
+                            <div class="mb-2">
+                                <label for="cal-reminder" class="form-label small mb-1">Remind me</label>
+                                <select id="cal-reminder" name="reminderMinutes" class="form-select form-select-sm">
+                                    <option value="">No reminder</option>
+                                    @foreach (var minutes in CalendarDisplay.ReminderMinutes)
+                                    {
+                                        <option value="@minutes" selected="@(o.ViewerReminderMinutes == minutes)">@CalendarDisplay.Reminder(minutes)</option>
+                                    }
+                                </select>
+                                <div class="form-text">Reminders pop up here on the site while you're browsing.</div>
+                            </div>
+                            <div class="d-flex flex-wrap gap-2">
+                                <button type="submit" name="status" value="Going" class="btn btn-sm @(o.ViewerRsvp == RsvpStatus.Going ? "btn-success" : "btn-outline-success")"
+                                        disabled="@(perms.IsFull && o.ViewerRsvp != RsvpStatus.Going)" aria-pressed="@(o.ViewerRsvp == RsvpStatus.Going ? "true" : "false")">
+                                    <i class="bi bi-check-lg"></i> Going
+                                </button>
+                                <button type="submit" name="status" value="Maybe" class="btn btn-sm @(o.ViewerRsvp == RsvpStatus.Maybe ? "btn-secondary" : "btn-outline-secondary")"
+                                        aria-pressed="@(o.ViewerRsvp == RsvpStatus.Maybe ? "true" : "false")">
+                                    <i class="bi bi-question-lg"></i> Maybe
+                                </button>
+                                @if (o.ViewerRsvp != null)
+                                {
+                                    <button type="submit" name="status" value="" class="btn btn-sm btn-link text-danger">Can't go</button>
+                                }
+                            </div>
+                            @if (o.ViewerRsvp != null)
+                            {
+                                <p class="small text-muted mt-2 mb-0">
+                                    You said <strong>@CalendarDisplay.Rsvp(o.ViewerRsvp.Value)</strong>@(o.ViewerReminderMinutes is int r ? ", with a reminder " + CalendarDisplay.Reminder(r) : "").
+                                    Change the reminder and press your answer again to update it.
+                                </p>
+                            }
+                        </form>
+                    }
+                    else if (!Model.SignedIn)
+                    {
+                        <p class="small mb-0"><a asp-controller="Account" asp-action="Login">Log in</a> to say you're going.</p>
+                    }
+
+                    @if (going.Count > 0)
+                    {
+                        <h3 class="h6 mt-3 mb-1">Going</h3>
+                        <p class="small mb-0">@string.Join(", ", going.Select(a => a.Username))</p>
+                    }
+                    @if (maybe.Count > 0)
+                    {
+                        <h3 class="h6 mt-3 mb-1">Maybe</h3>
+                        <p class="small mb-0">@string.Join(", ", maybe.Select(a => a.Username))</p>
+                    }
+                </div>
+            </div>
+        }
+
+        <div class="card mb-3">
+            <div class="card-body d-grid gap-2">
+                <a asp-action="Ics" asp-route-id="@e.Id" asp-route-date="@o.DateKey" class="btn btn-sm btn-outline-primary">
+                    <i class="bi bi-calendar-plus"></i> Add to my calendar (.ics)
+                </a>
+                @if (perms.CanEdit)
+                {
+                    <a asp-action="Edit" asp-route-id="@e.Id" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil"></i> Edit event</a>
+                }
+                @if (perms.CanDelete)
+                {
+                    <form asp-action="Delete" asp-route-id="@e.Id" method="post" class="d-grid"
+                          onsubmit="return confirm('@(e.Recurrence == RecurrenceFrequency.None ? "Delete this event and all its RSVPs?" : "Delete every repeat of this event, with all their RSVPs?") This cannot be undone.');">
+                        <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i> Delete event</button>
+                    </form>
+                }
+                @if (perms.CanEdit && e.Recurrence != RecurrenceFrequency.None)
+                {
+                    <div class="form-text">Editing or deleting changes every repeat of this event.</div>
+                }
+            </div>
+        </div>
+    </div>
+</div>

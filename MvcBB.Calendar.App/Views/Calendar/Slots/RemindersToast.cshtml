@@ -1,0 +1,16 @@
+@* layout.toasts, signed-in members. calendar-reminders.js fills in and shows
+   this toast for each reminder that's due, once per browser. Bump the version
+   when the script changes. *@
+<div id="calendarReminderToast" class="toast align-items-center text-bg-primary border-0" role="alert" aria-live="polite" aria-atomic="true"
+     data-reminders-url="@Url.Action("Reminders", "Calendar")">
+    <div class="d-flex">
+        <div class="toast-body">
+            <i class="bi bi-alarm me-2"></i>
+            <strong id="calendarReminderTitle"></strong>
+            <div id="calendarReminderWhen" class="small"></div>
+        </div>
+        <a id="calendarReminderLink" class="btn btn-sm btn-light m-2 align-self-center" href="#">View</a>
+        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+    </div>
+</div>
+<script src="~/_mods/calendar/js/calendar-reminders.js?v=1.0.0" defer></script>

@@ -1,0 +1,135 @@
+@model AdminPageModel
+@{
+    ViewData["Title"] = "Calendar";
+    Layout = "_AdminLayout";
+    var settings = Model.Settings;
+}
+
+<p class="text-muted">Settings for the Calendar mod. <a asp-controller="Calendar" asp-action="Index">Open the calendar</a>.</p>
+
+<div class="row g-4">
+    <div class="col-xl-5">
+        <div class="card h-100">
+            <div class="card-header"><h2 class="h5 mb-0"><i class="bi bi-gear me-2"></i>Settings</h2></div>
+            <div class="card-body">
+                <form asp-action="SaveSettings" method="post">
+                    <fieldset class="mb-3">
+                        <legend class="form-label fs-6">Who can add public events</legend>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="whoCanPost" id="cal-post-members" value="Members" checked="@(settings.WhoCanPost == PostingPolicy.Members)" />
+                            <label class="form-check-label" for="cal-post-members">Every member</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="whoCanPost" id="cal-post-staff" value="Staff" checked="@(settings.WhoCanPost == PostingPolicy.Staff)" />
+                            <label class="form-check-label" for="cal-post-staff">Moderators and administrators only</label>
+                        </div>
+                        <div class="form-text">Members can always add private events, which only they can see.</div>
+                    </fieldset>
+
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" name="guestsCanView" id="cal-guests" value="true" checked="@settings.GuestsCanView" />
+                        <input type="hidden" name="guestsCanView" value="false" />
+                        <label class="form-check-label" for="cal-guests">Visitors who aren't signed in can see public events</label>
+                        <div class="form-text">They also see who's going. Off by default.</div>
+                    </div>
+
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" name="showBirthdays" id="cal-birthdays" value="true" checked="@settings.ShowBirthdays" />
+                        <input type="hidden" name="showBirthdays" value="false" />
+                        <label class="form-check-label" for="cal-birthdays">Show members' birthdays</label>
+                        <div class="form-text">From the birthday members give on their profile, with the age they turn when they gave a year. On by default.</div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="cal-first-day" class="form-label">Weeks start on</label>
+                        <select id="cal-first-day" name="firstDayOfWeek" class="form-select w-auto">
+                            <option value="Monday" selected="@(settings.FirstDayOfWeek == DayOfWeek.Monday)">Monday</option>
+                            <option value="Sunday" selected="@(settings.FirstDayOfWeek == DayOfWeek.Sunday)">Sunday</option>
+                        </select>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">Save settings</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-7">
+        <div class="card h-100">
+            <div class="card-header"><h2 class="h5 mb-0"><i class="bi bi-tags me-2"></i>Categories</h2></div>
+            <div class="card-body">
+                <p class="text-muted small">Members pick a category when they add an event, and its colour marks the event on the calendar. Deleting a category keeps its events, uncategorised.</p>
+
+                @if (Model.Categories.Count == 0)
+                {
+                    <p class="text-muted">No categories yet.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Name</th>
+                                    <th scope="col">Colour</th>
+                                    <th scope="col">Order</th>
+                                    <th scope="col">Events</th>
+                                    <th scope="col"><span class="visually-hidden">Actions</span></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var category in Model.Categories)
+                                {
+                                    var formId = "cal-cat-" + category.Id;
+                                    <tr>
+                                        <td>
+                                            <label for="@formId-name" class="visually-hidden">Name</label>
+                                            <input id="@formId-name" form="@formId" name="name" class="form-control form-control-sm" maxlength="50" required value="@category.Name" />
+                                        </td>
+                                        <td>
+                                            <label for="@formId-colour" class="visually-hidden">Colour</label>
+                                            <input id="@formId-colour" form="@formId" name="colour" type="color" class="form-control form-control-sm form-control-color" value="@CalendarDisplay.Colour(category.Colour)" />
+                                        </td>
+                                        <td>
+                                            <label for="@formId-order" class="visually-hidden">Order</label>
+                                            <input id="@formId-order" form="@formId" name="sortOrder" type="number" class="form-control form-control-sm cal-order-input" value="@category.SortOrder" />
+                                        </td>
+                                        <td>@category.EventCount</td>
+                                        <td class="text-nowrap">
+                                            <form id="@formId" asp-action="UpdateCategory" asp-route-id="@category.Id" method="post" class="d-inline">
+                                                <button type="submit" class="btn btn-sm btn-outline-primary">Save</button>
+                                            </form>
+                                            <form asp-action="DeleteCategory" asp-route-id="@category.Id" method="post" class="d-inline"
+                                                  onsubmit="return confirm('Delete this category? Its events stay, without a category.');">
+                                                <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+
+                <h3 class="h6 mt-3">Add a category</h3>
+                <form asp-action="AddCategory" method="post" class="row g-2 align-items-end">
+                    <div class="col-sm-5">
+                        <label for="cal-new-name" class="form-label small">Name</label>
+                        <input id="cal-new-name" name="name" class="form-control form-control-sm" maxlength="50" required placeholder="e.g. Watch-along" />
+                    </div>
+                    <div class="col-sm-2">
+                        <label for="cal-new-colour" class="form-label small">Colour</label>
+                        <input id="cal-new-colour" name="colour" type="color" class="form-control form-control-sm form-control-color" value="#0d6efd" />
+                    </div>
+                    <div class="col-sm-2">
+                        <label for="cal-new-order" class="form-label small">Order</label>
+                        <input id="cal-new-order" name="sortOrder" type="number" class="form-control form-control-sm" value="@(Model.Categories.Count == 0 ? 0 : Model.Categories.Max(c => c.SortOrder) + 1)" />
+                    </div>
+                    <div class="col-sm-3">
+                        <button type="submit" class="btn btn-sm btn-primary w-100">Add category</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

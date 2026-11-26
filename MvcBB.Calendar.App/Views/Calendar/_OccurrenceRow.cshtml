@@ -1,0 +1,41 @@
+@model OccurrenceRowModel
+@{
+    var o = Model.Occurrence;
+    var e = o.Event;
+    var colour = CalendarDisplay.Colour(e.CategoryColour);
+}
+<a asp-controller="Calendar" asp-action="Event" asp-route-id="@e.Id" asp-route-date="@o.DateKey"
+   class="list-group-item list-group-item-action cal-row" style="--cal-colour: @colour">
+    <div class="d-flex justify-content-between align-items-start gap-2">
+        <div class="text-truncate">
+            <div class="fw-semibold text-truncate">
+                @if (e.IsPrivate)
+                {
+                    <i class="bi bi-lock" title="Private: only you can see it"></i>
+                }
+                @e.Title
+            </div>
+            <div class="small text-muted text-truncate">
+                @CalendarDisplay.When(o, Model.Formats, Model.ShowDate)
+                @if (!string.IsNullOrEmpty(e.Location))
+                {
+                    <span> &middot; <i class="bi bi-geo-alt"></i> @e.Location</span>
+                }
+            </div>
+        </div>
+        <div class="text-end flex-shrink-0 small">
+            @if (o.ViewerRsvp is RsvpStatus mine)
+            {
+                <span class="badge @(mine == RsvpStatus.Going ? "bg-success" : "bg-secondary")">@CalendarDisplay.Rsvp(mine)</span>
+            }
+            else if (e.TakesRsvps && o.GoingCount > 0)
+            {
+                <span class="text-muted" title="Going"><i class="bi bi-people"></i> @o.GoingCount</span>
+            }
+            @if (!string.IsNullOrEmpty(e.CategoryName))
+            {
+                <div><span class="cal-dot" aria-hidden="true"></span> <span class="text-muted">@e.CategoryName</span></div>
+            }
+        </div>
+    </div>
+</a>

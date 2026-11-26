@@ -1,0 +1,185 @@
+@using System.Globalization
+@model EventFormPageModel
+@{
+    var form = Model.Form;
+    var editing = form.Id.HasValue;
+    ViewData["Title"] = editing ? "Edit event" : "Add an event";
+    var smilies = ViewBag.Smilies as Dictionary<string, string>;
+    var publicLocked = !Model.Info.CanPostPublic && !(editing && !form.IsPrivate);
+    string Day(DateTime? d) => d?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty;
+    string Time(TimeSpan? t) => t?.ToString(@"hh\:mm", CultureInfo.InvariantCulture) ?? string.Empty;
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a asp-action="Index">Calendar</a></li>
+        @if (editing)
+        {
+            <li class="breadcrumb-item"><a asp-action="Event" asp-route-id="@form.Id">@form.Title</a></li>
+        }
+        <li class="breadcrumb-item active" aria-current="page">@ViewData["Title"]</li>
+    </ol>
+</nav>
+
+<div class="card">
+    <div class="card-header"><h1 class="h4 mb-0">@ViewData["Title"]</h1></div>
+    <div class="card-body">
+        @if (editing && form.Recurrence != RecurrenceFrequency.None)
+        {
+            <div class="alert alert-info small"><i class="bi bi-arrow-repeat"></i> This event repeats. Your changes apply to every repeat.</div>
+        }
+
+        <form asp-action="@(editing ? "Edit" : "Create")" asp-route-id="@form.Id" method="post" id="cal-event-form">
+            <div asp-validation-summary="All" class="text-danger"></div>
+
+            <div class="mb-3">
+                <label asp-for="Form.Title" class="form-label">Title</label>
+                <input asp-for="Form.Title" class="form-control" maxlength="200" required placeholder="What's happening?" />
+            </div>
+
+            <fieldset class="mb-3">
+                <legend class="form-label fs-6 mb-2">When</legend>
+                <div class="row g-2 align-items-end">
+                    <div class="col-sm-4">
+                        <label for="cal-start-date" class="form-label small">Date</label>
+                        <input id="cal-start-date" name="Form.StartDate" type="date" class="form-control" value="@Day(form.StartDate)" required />
+                    </div>
+                    <div class="col-sm-3 cal-time-field">
+                        <label for="cal-start-time" class="form-label small">Starts at</label>
+                        <input id="cal-start-time" name="Form.StartTime" type="time" class="form-control" value="@Time(form.StartTime)" />
+                    </div>
+                    <div class="col-sm-3 cal-time-field">
+                        <label for="cal-end-time" class="form-label small">Ends at (optional)</label>
+                        <input id="cal-end-time" name="Form.EndTime" type="time" class="form-control" value="@Time(form.EndTime)" />
+                    </div>
+                    <div class="col-sm-2">
+                        <div class="form-check mb-2">
+                            <input asp-for="Form.IsAllDay" class="form-check-input" id="cal-all-day" />
+                            <label class="form-check-label" for="cal-all-day">All day</label>
+                        </div>
+                    </div>
+                </div>
+                <div class="row g-2 mt-1">
+                    <div class="col-sm-4">
+                        <label for="cal-end-date" class="form-label small">Last day (if it runs over several days)</label>
+                        <input id="cal-end-date" name="Form.EndDate" type="date" class="form-control" value="@Day(form.EndDate)" />
+                    </div>
+                </div>
+                <div class="form-text">Times are in the site's time zone. An end time earlier than the start (say 22:00 to 01:00) runs into the next day.</div>
+            </fieldset>
+
+            <fieldset class="mb-3">
+                <legend class="form-label fs-6 mb-2">Repeats</legend>
+                <div class="row g-2 align-items-end">
+                    <div class="col-sm-4">
+                        <label for="cal-recurrence" class="form-label small visually-hidden">Repeats</label>
+                        <select id="cal-recurrence" name="Form.Recurrence" class="form-select">
+                            <option value="None" selected="@(form.Recurrence == RecurrenceFrequency.None)">Doesn't repeat</option>
+                            <option value="Daily" selected="@(form.Recurrence == RecurrenceFrequency.Daily)">Daily</option>
+                            <option value="Weekly" selected="@(form.Recurrence == RecurrenceFrequency.Weekly)">Weekly</option>
+                            <option value="Monthly" selected="@(form.Recurrence == RecurrenceFrequency.Monthly)">Monthly (same date)</option>
+                            <option value="Yearly" selected="@(form.Recurrence == RecurrenceFrequency.Yearly)">Yearly</option>
+                        </select>
+                    </div>
+                    <div class="col-sm-3 cal-repeat-field">
+                        <label for="cal-interval" class="form-label small">Every how many</label>
+                        <input id="cal-interval" name="Form.RecurrenceInterval" type="number" min="1" max="99" class="form-control" value="@form.RecurrenceInterval" />
+                    </div>
+                    <div class="col-sm-4 cal-repeat-field">
+                        <label for="cal-until" class="form-label small">Until (optional)</label>
+                        <input id="cal-until" name="Form.RecurrenceUntil" type="date" class="form-control" value="@Day(form.RecurrenceUntil)" />
+                    </div>
+                </div>
+                <div class="form-text cal-repeat-field">For example, weekly every 1 for a weekly watch-along, or every 2 for fortnightly.</div>
+            </fieldset>
+
+            <div class="row g-2 mb-3">
+                <div class="col-sm-8">
+                    <label asp-for="Form.Location" class="form-label">Where (optional)</label>
+                    <input asp-for="Form.Location" class="form-control" maxlength="200" placeholder="A place, an address, or Online" />
+                </div>
+                @if (Model.Info.Categories.Count > 0)
+                {
+                    <div class="col-sm-4">
+                        <label for="cal-category" class="form-label">Category</label>
+                        <select id="cal-category" name="Form.CategoryId" class="form-select">
+                            <option value="">None</option>
+                            @foreach (var category in Model.Info.Categories)
+                            {
+                                <option value="@category.Id" selected="@(category.Id == form.CategoryId)">@category.Name</option>
+                            }
+                        </select>
+                    </div>
+                }
+            </div>
+
+            <div class="mb-3">
+                <label for="Content" class="form-label">Description (optional)</label>
+                <partial name="~/Views/Shared/_BBCodeToolbar.cshtml" model="smilies" />
+                @* id="Content": the shared BBCode toolbar inserts into the textarea with that id. *@
+                <textarea id="Content" name="Form.Description" class="form-control" rows="6" maxlength="4000"
+                          placeholder="What it is, what to bring, where to watch...">@form.Description</textarea>
+            </div>
+
+            <fieldset class="mb-3">
+                <legend class="form-label fs-6 mb-2">Who can see it</legend>
+                <div class="form-check">
+                    @if (publicLocked)
+                    {
+                        <input type="hidden" name="Form.IsPrivate" value="true" />
+                        <input class="form-check-input" type="checkbox" id="cal-private" checked disabled />
+                    }
+                    else
+                    {
+                        <input class="form-check-input" type="checkbox" id="cal-private" name="Form.IsPrivate" value="true" checked="@form.IsPrivate" />
+                        <input type="hidden" name="Form.IsPrivate" value="false" />
+                    }
+                    <label class="form-check-label" for="cal-private">Private: only I can see it (a personal reminder)</label>
+                </div>
+                @if (publicLocked)
+                {
+                    <div class="form-text">Only moderators and administrators can add public events here, so yours will be private.</div>
+                }
+            </fieldset>
+
+            <fieldset class="mb-3 cal-rsvp-field">
+                <legend class="form-label fs-6 mb-2">RSVPs</legend>
+                <div class="form-check mb-2">
+                    <input class="form-check-input" type="checkbox" id="cal-allow-rsvp" name="Form.AllowRsvp" value="true" checked="@form.AllowRsvp" />
+                    <input type="hidden" name="Form.AllowRsvp" value="false" />
+                    <label class="form-check-label" for="cal-allow-rsvp">Members can say they're going</label>
+                </div>
+                <div class="row">
+                    <div class="col-sm-4">
+                        <label for="cal-capacity" class="form-label small">Places (leave blank for no limit)</label>
+                        <input id="cal-capacity" name="Form.Capacity" type="number" min="1" max="100000" class="form-control" value="@form.Capacity" />
+                    </div>
+                </div>
+            </fieldset>
+
+            <button type="submit" class="btn btn-primary">@(editing ? "Save event" : "Add event")</button>
+            <a asp-action="@(editing ? "Event" : "Index")" asp-route-id="@form.Id" class="btn btn-outline-secondary">Cancel</a>
+        </form>
+    </div>
+</div>
+
+<script>
+    (function () {
+        // Convenience only: the API checks all of this again.
+        var allDay = document.getElementById('cal-all-day');
+        var recurrence = document.getElementById('cal-recurrence');
+        var isPrivate = document.getElementById('cal-private');
+        var startTime = document.getElementById('cal-start-time');
+        function show(selector, visible) {
+            document.querySelectorAll(selector).forEach(function (el) { el.classList.toggle('d-none', !visible); });
+        }
+        function sync() {
+            show('.cal-time-field', !allDay.checked);
+            startTime.required = !allDay.checked;
+            show('.cal-repeat-field', recurrence.value !== 'None');
+            show('.cal-rsvp-field', !isPrivate.checked);
+        }
+        [allDay, recurrence, isPrivate].forEach(function (el) { el.addEventListener('change', sync); });
+        sync();
+    })();
+</script>

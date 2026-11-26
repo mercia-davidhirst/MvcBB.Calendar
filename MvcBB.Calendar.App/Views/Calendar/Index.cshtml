@@ -1,0 +1,173 @@
+@using System.Globalization
+@model MonthPageModel
+@{
+    var first = Model.FirstOfMonth;
+    var monthName = first.ToString("MMMM yyyy", CultureInfo.InvariantCulture);
+    ViewData["Title"] = "Calendar - " + monthName;
+    var previous = first.AddMonths(-1);
+    var next = first.AddMonths(1);
+    var today = Model.Info.Today.Date;
+    var days = Enumerable.Range(0, 42).Select(i => Model.GridStart.AddDays(i)).ToList();
+    // Drop a sixth row that's entirely next month.
+    if (days[35].Month != Model.Month) days = days.Take(35).ToList();
+    var monthDays = Enumerable.Range(0, DateTime.DaysInMonth(Model.Year, Model.Month)).Select(i => first.AddDays(i)).ToList();
+    const int perCell = 3;
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="mb-0">Calendar</h1>
+    <div class="d-flex flex-wrap gap-2">
+        @if (Model.SignedIn)
+        {
+            <a asp-action="Mine" class="btn btn-outline-secondary"><i class="bi bi-person-check"></i> My events</a>
+        }
+        @if (Model.Info.CanPost)
+        {
+            <a asp-action="Create" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Add an event</a>
+        }
+    </div>
+</div>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div class="btn-group" role="group" aria-label="Month">
+        <a asp-action="Index" asp-route-year="@previous.Year" asp-route-month="@previous.Month" asp-route-category="@Model.CategoryId"
+           class="btn btn-outline-secondary" aria-label="Previous month" title="Previous month"><i class="bi bi-chevron-left"></i></a>
+        <a asp-action="Index" asp-route-category="@Model.CategoryId" class="btn btn-outline-secondary">Today</a>
+        <a asp-action="Index" asp-route-year="@next.Year" asp-route-month="@next.Month" asp-route-category="@Model.CategoryId"
+           class="btn btn-outline-secondary" aria-label="Next month" title="Next month"><i class="bi bi-chevron-right"></i></a>
+    </div>
+    <h2 class="h4 mb-0">@monthName</h2>
+    @if (Model.Info.Categories.Count > 0)
+    {
+        <form asp-action="Index" method="get" class="d-flex gap-2 align-items-center">
+            <input type="hidden" name="year" value="@Model.Year" />
+            <input type="hidden" name="month" value="@Model.Month" />
+            <label for="cal-category" class="visually-hidden">Category</label>
+            <select id="cal-category" name="category" class="form-select form-select-sm" onchange="this.form.submit()">
+                <option value="">All categories</option>
+                @foreach (var category in Model.Info.Categories)
+                {
+                    <option value="@category.Id" selected="@(category.Id == Model.CategoryId)">@category.Name</option>
+                }
+            </select>
+            <noscript><button type="submit" class="btn btn-sm btn-outline-secondary">Show</button></noscript>
+        </form>
+    }
+    else
+    {
+        <span></span>
+    }
+</div>
+
+@if (Model.Info.Categories.Count > 0)
+{
+    <ul class="list-inline small mb-3 cal-legend">
+        @foreach (var category in Model.Info.Categories)
+        {
+            <li class="list-inline-item" style="--cal-colour: @CalendarDisplay.Colour(category.Colour)">
+                <span class="cal-dot" aria-hidden="true"></span> @category.Name
+            </li>
+        }
+    </ul>
+}
+
+@* The grid, on wider screens. Phones get the list below instead. *@
+<div class="cal-grid d-none d-md-grid mb-4" role="grid" aria-label="@monthName">
+    @for (var i = 0; i < 7; i++)
+    {
+        <div class="cal-weekday" role="columnheader">@days[i].ToString("ddd", CultureInfo.InvariantCulture)</div>
+    }
+    @foreach (var day in days)
+    {
+        var onDay = Model.On(day).ToList();
+        var birthdays = Model.BirthdaysOn(day).ToList();
+        var classes = "cal-day" + (day.Month != Model.Month ? " cal-other-month" : "") + (day == today ? " cal-today" : "");
+        <div class="@classes" role="gridcell" aria-label="@CalendarDisplay.LongDate(day)">
+            <div class="cal-day-head">
+                <span class="cal-day-number" aria-current="@(day == today ? "date" : null)">@day.Day</span>
+                @if (Model.Info.CanPost)
+                {
+                    <a asp-action="Create" asp-route-date="@day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" class="cal-add"
+                       title="Add an event on @CalendarDisplay.ShortDate(day)" aria-label="Add an event on @CalendarDisplay.ShortDate(day)"><i class="bi bi-plus"></i></a>
+                }
+            </div>
+            @if (birthdays.Count > 0)
+            {
+                @* One line for the day's birthdays, so they don't crowd out events. *@
+                <a href="#day-@day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" class="cal-chip cal-birthday"
+                   title="@string.Join(", ", birthdays.Select(b => b.Text))">
+                    <i class="bi bi-cake2" aria-hidden="true"></i>
+                    <span class="cal-chip-title">@(birthdays.Count == 1 ? birthdays[0].Username : $"{birthdays.Count} birthdays")</span>
+                </a>
+            }
+            @foreach (var o in onDay.Take(perCell))
+            {
+                var e = o.Event;
+                var startsToday = o.LocalStartsAt.Date == day;
+                <a asp-action="Event" asp-route-id="@e.Id" asp-route-date="@o.DateKey"
+                   class="cal-chip @(e.IsAllDay || !startsToday ? "cal-chip-allday" : "")"
+                   style="--cal-colour: @CalendarDisplay.Colour(e.CategoryColour); --cal-text: @CalendarDisplay.TextOn(e.CategoryColour)"
+                   title="@e.Title - @CalendarDisplay.When(o, Model.Formats, true)">
+                    @if (!e.IsAllDay && startsToday)
+                    {
+                        <span class="cal-chip-time">@CalendarDisplay.Time(o.LocalStartsAt, Model.Formats)</span>
+                    }
+                    @if (e.IsPrivate)
+                    {
+                        <i class="bi bi-lock" aria-label="Private"></i>
+                    }
+                    @if (o.ViewerRsvp == RsvpStatus.Going)
+                    {
+                        <i class="bi bi-check-circle-fill" aria-label="You're going"></i>
+                    }
+                    <span class="cal-chip-title">@e.Title</span>
+                </a>
+            }
+            @if (onDay.Count > perCell)
+            {
+                <a href="#day-@day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" class="cal-more small">+@(onDay.Count - perCell) more</a>
+            }
+        </div>
+    }
+</div>
+
+<h2 class="h5" id="list">Events in @monthName</h2>
+@{
+    var listed = monthDays.Select(day => (Day: day, Items: Model.On(day).ToList(), Birthdays: Model.BirthdaysOn(day).ToList()))
+        .Where(d => d.Items.Count > 0 || d.Birthdays.Count > 0).ToList();
+}
+@if (listed.Count == 0)
+{
+    <p class="text-muted">
+        Nothing on the calendar this month@(Model.CategoryId.HasValue ? " in that category" : "").
+        @if (Model.Info.CanPost)
+        {
+            <a asp-action="Create">Add an event</a>
+        }
+    </p>
+}
+@foreach (var (day, items, dayBirthdays) in listed)
+{
+    <section id="day-@day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" class="mb-3 cal-list-day">
+        <h3 class="h6 mb-1 @(day == today ? "text-primary" : "")">
+            @CalendarDisplay.LongDate(day)@(day == today ? " (today)" : "")
+        </h3>
+        @if (dayBirthdays.Count > 0)
+        {
+            <p class="mb-1 small cal-birthday-line">
+                <i class="bi bi-cake2" aria-hidden="true"></i>
+                @for (var i = 0; i < dayBirthdays.Count; i++)
+                {
+                    var b = dayBirthdays[i];
+                    <a asp-controller="Account" asp-action="Profile" asp-route-username="@b.Username">@b.Text</a>@(i < dayBirthdays.Count - 1 ? ", " : "")
+                }
+            </p>
+        }
+        <div class="list-group cal-list">
+            @foreach (var o in items)
+            {
+                <partial name="~/Views/Calendar/_OccurrenceRow.cshtml" model="new OccurrenceRowModel(o, Model.Formats, o.LocalStartsAt.Date != day)" />
+            }
+        </div>
+    </section>
+}

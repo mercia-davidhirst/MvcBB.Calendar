@@ -1,0 +1,11 @@
+@model int
+@* layout.navbar, signed-in members: their events (going or maybe) starting in
+   the next 24 hours. The badge's id is what calendar-reminders.js updates. *@
+<li class="nav-item">
+    <a class="nav-link text-dark" asp-controller="Calendar" asp-action="Mine"
+       title="My events" aria-label="My events" data-bs-toggle="tooltip" data-bs-placement="bottom">
+        <i class="bi bi-calendar-event"></i>
+        <span id="calendarNextDayBadge" class="badge rounded-pill bg-primary @(Model > 0 ? "" : "d-none")"
+              title="Your events in the next 24 hours">@Model</span>
+    </a>
+</li>
