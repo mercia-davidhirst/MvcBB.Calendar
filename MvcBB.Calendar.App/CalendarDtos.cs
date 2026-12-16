@@ -96,6 +96,8 @@ namespace MvcBB.Calendar.App
         public CalendarSettingsDto Settings { get; set; } = new();
         public List<CalendarCategoryDto> Categories { get; set; } = new();
         public DateTime Today { get; set; }
+        /// <summary>The forum's date and time when the info was read (used to expire caches at the forum's midnight).</summary>
+        public DateTime Now { get; set; }
         public bool CanPostPublic { get; set; }
         public bool CanPost { get; set; }
     }

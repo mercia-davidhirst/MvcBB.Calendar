@@ -29,6 +29,8 @@ namespace MvcBB.Calendar.App.ViewComponents
         public const int Count = 5;
         public const int Days = 60;
         private static readonly TimeSpan CacheDuration = TimeSpan.FromSeconds(60);
+        private static readonly TimeSpan SharedCacheDuration = TimeSpan.FromMinutes(10);
+        private static readonly TimeSpan BirthdaysCacheDuration = TimeSpan.FromMinutes(10);
 
         private readonly ICalendarService _service;
         private readonly IMemoryCache _cache;
@@ -46,16 +48,22 @@ namespace MvcBB.Calendar.App.ViewComponents
             // The list includes the viewer's own private events and answers, so
             // it's cached per member (and once for all guests), for a minute.
             var cacheKey = "mods:calendar:home-upcoming:" + (context.ViewerUserId ?? "guest");
+            // Started up front so, on a cold cache, it runs alongside the other
+            // calls rather than after them (it's cached in the service otherwise).
+            var formatsTask = _service.GetSiteFormatsAsync();
+
             if (!_cache.TryGetValue(cacheKey, out HomeUpcomingModel? model) || model == null)
             {
                 try
                 {
-                    var upcoming = await _service.GetUpcomingAsync(Count, Days);
-                    var info = await _service.GetInfoAsync();
-                    var birthdays = info.Settings.ShowBirthdays && info.Today != default
-                        ? await _service.GetBirthdaysAsync(info.Today, info.Today.AddDays(1))
-                        : new List<MemberBirthdayDto>();
-                    model = new HomeUpcomingModel(upcoming, birthdays);
+                    // The upcoming list is the only viewer-specific part, so it
+                    // runs alongside the shared "today and birthdays" lookup
+                    // instead of after it (they were three calls in a row).
+                    var upcomingTask = _service.GetUpcomingAsync(Count, Days);
+                    var birthdaysTask = GetTodaysBirthdaysAsync();
+                    await Task.WhenAll(upcomingTask, birthdaysTask);
+
+                    model = new HomeUpcomingModel(upcomingTask.Result, birthdaysTask.Result);
                     _cache.Set(cacheKey, model, CacheDuration);
                 }
                 catch (CalendarServiceException ex) when (ex.SignInRequired)
@@ -70,10 +78,51 @@ namespace MvcBB.Calendar.App.ViewComponents
                 }
             }
 
-            ViewBag.Formats = await _service.GetSiteFormatsAsync();
+            ViewBag.Formats = await formatsTask;
             ViewBag.SignedIn = context.ViewerIsSignedIn;
             return View("~/Views/Calendar/Slots/HomeUpcoming.cshtml", model);
         }
+
+        /// <summary>
+        /// Today's birthdays. They're the same for every viewer, so the forum
+        /// date and the birthdays-on setting are cached once for everyone for a
+        /// minute, and the day's birthdays for ten (members' birthdays change
+        /// rarely, and the cache key carries the date, so it rolls over at
+        /// midnight). A viewer who isn't allowed to see the calendar never gets
+        /// here with a result: their upcoming call is refused first.
+        /// </summary>
+        private async Task<List<MemberBirthdayDto>> GetTodaysBirthdaysAsync()
+        {
+            if (!_cache.TryGetValue(SharedKey, out SharedInfo? shared) || shared == null)
+            {
+                var info = await _service.GetInfoAsync();
+                shared = new SharedInfo(info.Settings.ShowBirthdays, info.Today);
+
+                // Ten minutes, but never past the forum's midnight, so the
+                // date (and today's birthdays) roll over on time.
+                var ttl = SharedCacheDuration;
+                if (info.Now != default && info.Today != default)
+                {
+                    var untilMidnight = info.Today.AddDays(1) - info.Now;
+                    if (untilMidnight < ttl) ttl = untilMidnight > TimeSpan.FromSeconds(1) ? untilMidnight : TimeSpan.FromSeconds(1);
+                }
+                _cache.Set(SharedKey, shared, ttl);
+            }
+
+            if (!shared.ShowBirthdays || shared.Today == default) return new List<MemberBirthdayDto>();
+
+            var key = "mods:calendar:home-birthdays:" + shared.Today.ToString("yyyyMMdd");
+            if (_cache.TryGetValue(key, out List<MemberBirthdayDto>? birthdays) && birthdays != null)
+                return birthdays;
+
+            birthdays = await _service.GetBirthdaysAsync(shared.Today, shared.Today.AddDays(1));
+            _cache.Set(key, birthdays, BirthdaysCacheDuration);
+            return birthdays;
+        }
+
+        private const string SharedKey = "mods:calendar:home-shared";
+
+        private sealed record SharedInfo(bool ShowBirthdays, DateTime Today);
     }
 
     /// <summary>

@@ -228,6 +228,9 @@ namespace MvcBB.Calendar.Api
         /// <summary>The forum's date today, for highlighting it.</summary>
         public DateTime Today { get; set; }
 
+        /// <summary>The forum's date and time as the info was read, so callers can expire caches at the forum's midnight.</summary>
+        public DateTime Now { get; set; }
+
         /// <summary>Whether the viewer may add public events.</summary>
         public bool CanPostPublic { get; set; }
 

@@ -132,7 +132,12 @@ link in the admin sidebar. It has:
 - **Upcoming events card** (`home.right`): the next 5 events in the next two
   months that haven't ended, with links to add an event and to the calendar.
   Cached for a minute per member. Guests see it only when the calendar is
-  open to them.
+  open to them. When the cache is cold the card makes its calls in parallel
+  rather than one after another, and the parts that are the same for every
+  viewer are cached once for everyone: the forum date and birthdays setting
+  for up to ten minutes (never past the forum's midnight, so the date rolls
+  over on time), and the day's birthdays for ten. A change to the birthdays
+  setting can therefore take up to ten minutes to show on the card.
 - **Reminders** (`layout.navbar` and `layout.toasts`), signed-in members: a
   calendar icon whose badge counts the member's events (going or maybe)
   starting in the next 24 hours, linking to My events, and the reminder
@@ -202,3 +207,35 @@ shown.
    is kept.
 5. Optionally, open Admin > Calendar to add categories and choose who can
    post.
+
+## Release history
+
+### v1.0.1 (latest)
+
+Fixes:
+
+- **The home page card is faster when its cache is cold.** The upcoming
+  events card (`home.right`) used to make its API calls one after another
+  (upcoming events, calendar info, then birthdays, then the site's date and
+  time formats), so a cold request could take several hundred milliseconds
+  and trigger a slow-slot warning. It now makes them concurrently, and caches
+  the parts that are the same for every viewer once for everyone: the forum
+  date and birthdays setting for up to ten minutes (never past the forum's
+  midnight, so the date rolls over on time), and the day's birthdays for ten
+  minutes. Each member's own upcoming list is still cached for a minute. A
+  change to the birthdays setting can take up to ten minutes to show on the
+  card.
+- The calendar info response now includes the forum's current date and time
+  (`Now`), which the card uses to expire its cache at midnight.
+
+Upgrading from v1.0.0: deploy both `MvcBB.Calendar.Api.dll` and
+`MvcBB.Calendar.App.dll`. No database or configuration changes are required.
+If only the App is updated, the card still works but caches for a flat ten
+minutes instead of stopping at midnight.
+
+### v1.0.0
+
+Initial release: the calendar with recurring events, categories, public and
+private events, member birthdays, RSVPs and reminders, the Admin > Calendar
+page, and the home page card, for SQL Server, PostgreSQL and the in-memory
+provider.

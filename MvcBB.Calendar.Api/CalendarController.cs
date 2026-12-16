@@ -81,6 +81,7 @@ namespace MvcBB.Calendar.Api
                 Settings = settings,
                 Categories = _repository.GetCategories(),
                 Today = Clock.LocalNow.Date,
+                Now = Clock.LocalNow,
                 CanPost = viewer.UserId.HasValue,
                 CanPostPublic = CalendarAccess.CanCreate(EventVisibility.Public, viewer.UserId, viewer.IsStaff, settings)
             });
