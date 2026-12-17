@@ -208,9 +208,39 @@ shown.
 5. Optionally, open Admin > Calendar to add categories and choose who can
    post.
 
+### Optional: connect to the API over loopback
+
+The Calendar App's API client honours the forum's own loopback settings (same
+`Api` section as `Api:BaseUrl`), so one setting covers both. See "Connecting
+to the API over loopback" in the MvcBB README for the settings
+(`Api:UseLoopback`, default `false`, and the optional `Api:LoopbackAddress`),
+the IIS binding requirements and how to verify. The Calendar's connections log
+under the category `MvcBB.Calendar.ApiLoopback`. This needs MvcBB 1.6.3 or
+later (its declared `MinAppVersion`, from v1.0.2).
+
 ## Release history
 
-### v1.0.1 (latest)
+### v1.0.2 (latest)
+
+Changes:
+
+- **Optional loopback connection to the API.** When MvcBB.App and MvcBB.API run on
+  the same server and the App reaches the API through its public address (for
+  example behind a CDN proxy), set `Api:UseLoopback` to `true` in MvcBB.App's
+  configuration (default `false`, so nothing changes unless you turn it on) to
+  open the connection to this machine instead; `Api:LoopbackAddress` (default
+  `127.0.0.1`) can name a different local IP. The URL, Host header and
+  certificate validation are unchanged, and a failed local connect falls back to
+  a normal one. These are the forum's own settings, so one setting covers every
+  mod that uses them. See "Connecting to the API over loopback" in the MvcBB
+  README for the IIS binding requirements and how to verify; log category
+  `MvcBB.Calendar.ApiLoopback`. It needs MvcBB 1.6.3 or later (its declared `MinAppVersion`,
+  which includes the `LoopbackConnector` helper in `MvcBB.Shared`), and the App
+  DLL rebuilt against it. The API DLL is unchanged apart from its version.
+
+Upgrading from v1.0.1: deploy both DLLs (the API's only change is its version).
+
+### v1.0.1
 
 Fixes:
 

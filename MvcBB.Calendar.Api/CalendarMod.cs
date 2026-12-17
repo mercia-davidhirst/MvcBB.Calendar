@@ -12,12 +12,13 @@ namespace MvcBB.Calendar.Api
 
         public string Id => ModId;
         public string Name => "Calendar";
-        public string Version => "1.0.1";
+        public string Version => "1.0.2";
 
         // Uses the layout.navbar and layout.toasts slots (ModKit 1.2.0) and
         // adds an admin page through IAppMod.GetAdminItems (ModKit 1.3.0).
         public string MinCoreVersion => "1.3.0";
         public string? MaxCoreVersion => null;
+        public string? MinAppVersion => "1.6.3";
 
         public void ConfigureServices(IServiceCollection services, IConfiguration configuration)
         {
